@@ -1,0 +1,24 @@
+// functions.c — aggregate SDK registry / агрегований реєстр SDK
+// Libraries
+#include <string.h>
+// Scripts
+#include "architecture/architecture.h"
+#include "architecture/structure/core/filebase/functions.h"
+#include "architecture/structure/core/indexer/functions.h"
+#include "architecture/structure/core/ai_core/functions.h"
+#include "architecture/structure/platform/net/functions.h"
+static Function all[64];
+static size_t all_count = 0;
+static void add(const Function *src, size_t n) {
+    for (size_t i = 0; i < n && all_count < 64; i++) all[all_count++] = src[i];
+}
+const Function *sdk_functions(size_t *n) {
+    if (all_count == 0) {
+        add(filebase_functions, filebase_function_count);
+        add(indexer_functions, indexer_function_count);
+        add(ai_core_functions, ai_core_function_count);
+        add(platform_net_functions, platform_net_function_count);
+    }
+    if (n) *n = all_count;
+    return all;
+}

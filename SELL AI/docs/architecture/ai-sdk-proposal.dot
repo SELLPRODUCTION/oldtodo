@@ -1,0 +1,52 @@
+// AI SDK у стилі SELLDEV — ЦІЛЬОВА ПРОПОЗИЦІЯ (не реалізовано)
+// Джерело ідеї: Discord-чат (core / platform / compile / app) + 6 модулів SELL AI (TypeScript-прототип).
+// Стан: target-state / proposal. Усі вузли — пропозиція, крім зовнішнього Ollama.
+digraph ai_sdk_proposal {
+  rankdir=TB;
+  bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=11, fillcolor="#eef3fa", color="#4a6fa5"];
+  edge [fontname="Segoe UI", fontsize=9, color="#555555"];
+  labelloc="t";
+  label="AI SDK мовою C — пропозиція за тим самим шаблоном, що SELLDEV\n(цільовий стан, ще не реалізовано; кожна функція = окрема папка .c/.h)";
+  fontsize=14;
+
+  subgraph cluster_sdk {
+    label="SDK (бібліотека, чистий C11, без зовнішніх залежностей)";
+    style="rounded"; color="#4a6fa5"; fontname="Segoe UI";
+
+    APP [label="app/ — дескриптори\nAiApp / AiProgram / AiEnviroment\ninit/start/pause/stop за шаблоном SELLDEV", fillcolor="#fff8e1"];
+    ARCH [label="architecture/ — реєстр Function[]\nai_init, ai_ask, ai_index, ai_remember…\nсистема сама знає свої функції", fillcolor="#e8f5e9"];
+    TESTS [label="tests/ — TEST() макрос\nюніт-тести кожного модуля, ASan/UBSan", fillcolor="#e8f5e9"];
+
+    subgraph cluster_core {
+      label="core/ — логіка (аналог filebase)";
+      style="rounded"; color="#7aa874"; fontname="Segoe UI";
+      CORE [label="core/ai_core/\nстан + пайплайн питання:\nпошук → перевірка джерел → відповідь", fillcolor="#e3f2fd"];
+      IDX [label="core/indexer/\nсканер коду, символи", fillcolor="#e3f2fd"];
+      KB [label="core/knowledge/\nзнання про проєкт", fillcolor="#e3f2fd"];
+      MEM [label="core/memory/\nподії, таймлайн", fillcolor="#e3f2fd"];
+      PGRAPH [label="core/graph/\nвузли/зв'язки модулів", fillcolor="#e3f2fd"];
+    }
+
+    PLAT [label="platform/ — драйвери\nnetwork/http (запити до LLM-сервера)\nstorage (файли індексу/пам'яті)\ncompile/{linux,windows,android} — збірка", fillcolor="#fce4ec"];
+    CONST [label="constants/\nSellID, ліміти, типи", fillcolor="#f3e5f5"];
+  }
+
+  OLLAMA [label="Ollama / LLM-сервер\n(зовнішній процес, HTTP)\nпізніше — власна модель у C", shape=ellipse, fillcolor="#eeeeee", color="#888888"];
+  HOST [label="Застосунок-хост\n(SELLDEV або інший C-проєкт)\nпідключає SDK як модуль", shape=ellipse, fillcolor="#eeeeee", color="#888888"];
+
+  HOST -> APP [label="викликає"];
+  APP -> CORE [label="керує"];
+  CORE -> IDX [label="читає"];
+  CORE -> KB [label="читає"];
+  CORE -> MEM [label="пише/читає"];
+  CORE -> PGRAPH [label="читає"];
+  CORE -> PLAT [label="HTTP-запит", style=bold];
+  PLAT -> OLLAMA [label="POST /api/chat", style=bold];
+  IDX -> PLAT [label="файли"];
+  MEM -> PLAT [label="файли"];
+  ARCH -> CORE [style=dashed, label="реєструє функції"];
+  TESTS -> CORE [style=dashed, label="тестує"];
+  CORE -> CONST [label="типи/ліміти"];
+  PLAT -> CONST [label="типи/ліміти"];
+}

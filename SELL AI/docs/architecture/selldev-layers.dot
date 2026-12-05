@@ -1,0 +1,33 @@
+// SELLDEV — поточна архітектура (шари 0–6)
+// Джерело: kostyantinkaschko/finaltemplate → AID/ARCHITECTURE.md + src/ дерево (high confidence)
+// Стан: current-state. Заглушки та header-only частини позначені явно.
+digraph selldev_layers {
+  rankdir=TB;
+  bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Segoe UI", fontsize=11, fillcolor="#eef3fa", color="#4a6fa5"];
+  edge [fontname="Segoe UI", fontsize=9, color="#555555"];
+  labelloc="t";
+  label="SELLDEV — модульна C-система: шари 0–6 (поточний стан)\nВищі шари спираються на нижчі. Джерело: AID/ARCHITECTURE.md + src/";
+  fontsize=14;
+
+  L6 [label="L6 · tests/\nВласний фреймворк: TEST() макрос,\nавто-реєстрація до main(), 57 тестів Filebase\nASan + UBSan", fillcolor="#e8f5e9"];
+  L5 [label="L5 · architecture/\nРеєстри Function[] (id, name, category, pointer)\n26 зареєстрованих функцій — « паспорт» системи", fillcolor="#e8f5e9"];
+  L4 [label="L4 · runtime/\nRuntime { id, running, app }\nrt_init / rt_start / rt_pause / rt_stop", fillcolor="#fff8e1"];
+  L3 [label="L3 · app/\nApp → Program + Enviroment (дескриптори)\ninit — реалізовано; start/pause/stop — ЗАГЛУШКИ (9 файлів)", fillcolor="#fff8e1"];
+  L2 [label="L2 · platform/\nPlatform + Driver (id, name, version)\n7 ОС: Linux, Windows, macOS, FreeBSD, Android, iOS, Symbian\nLinux CLI — реалізовано; інші — дескриптори в заголовках", fillcolor="#fce4ec"];
+  L1 [label="L1 · core/filebase/\nСховище «ключ → файл»: реєстр (1024 записи),\ndjb2-хеш (256), LRU-кеш (64×4096Б), io\nfb_init / register / read / write / cache…", fillcolor="#e3f2fd"];
+  L0 [label="L0 · constants/\nSellID (uint32), типи, ліміти\nFB_MAX_RECORDS=1024, MAX_DRIVERS=100, MAX_TESTS=512", fillcolor="#f3e5f5"];
+
+  CMP [label="compile/\nbuild.sh + project.conf, CMake,\nplatform/compile/{linux,android gradle}\nЗбирає все у бінарник SELLDEV", shape=note, fillcolor="#f5f5f5"];
+
+  L6 -> L1 [label="тестує"];
+  L5 -> L4 [label="описує"];
+  L5 -> L3 [label="описує"];
+  L5 -> L2 [label="описує"];
+  L5 -> L1 [label="описує"];
+  L4 -> L3 [label="виконує"];
+  L3 -> L2 [label="спирається"];
+  L2 -> L0 [label="типи/ліміти"];
+  L1 -> L0 [label="типи/ліміти"];
+  CMP -> L3 [style=dashed, label="збирає", color="#999999"];
+}
