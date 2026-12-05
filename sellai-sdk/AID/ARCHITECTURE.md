@@ -7,7 +7,8 @@
 L0 constants/      SellID, SellStatus, ліміти
 L1 core/filebase/  сховище ключ→файл: реєстр + djb2-хеш + io
 L1 core/indexer/   обхід дерева, символи, ранжований пошук
-L2 platform/       драйвери network (per-OS) + спільні net/json, net/http
+L1 core/vcs/       GitHub через git CLI: head, changes, show, sync
+L2 platform/       драйвери network і process (per-OS) + спільні net/json, net/http, proc
 L3 core/ai_core/   пайплайн: gate → prompt → LLM → валідатор
 L4 app/            дескриптори AiApp/AiProgram/AiEnviroment + lifecycle
 L5 architecture/   реєстр Function[] — SDK сам знає свої функції
@@ -24,6 +25,13 @@ L6 tests/          TEST() constructor-фреймворк + юніт-тести
 7. **Валідатор:** path-подібні токени відповіді (`.c/.h/.md/.ts`) мають існувати в індексі; інакше додається рядок `[непідтверджені посилання: ...]`.
 8. Дописується `Джерела: ...` (перевірені шляхи).
 
+## Потік GitHub (core/vcs)
+1. `vcs_run(root, argsNULL, out, cap)` збирає argv `git -C <root> <args...>` і кличе `proc_run`.
+2. `proc_run` — per-OS драйвер БЕЗ shell: Windows CreateProcessA + pipe, Linux fork/execvp + pipe. Аргументи лапуються за правилами MSVCRT, тож ін'єкція команд неможлива.
+3. `vcs_head` = rev-parse --short HEAD; `vcs_changes` = log -n N --name-status; `vcs_show` = show ref:path (ref/path з дефіса на початку відхиляються); `vcs_sync` = pull --ff-only.
+4. Код виходу git ≠ 0 → `SDK_ERR_IO`; порожній вивід head/changes → `SDK_ERR_NOT_FOUND`.
+5. Хост-команди: `head|sync|changes [n]|show <ref> <path>|watch [sec] [ticks]`; watch порівнює HEAD і друкує зміну + останній коміт.
+
 ## Структури
 - `Filebase`: `records[1024]` (key,path,used,next_collision), `hash_table[256]`, root, ready, count. Колізії — ланцюжки.
 - `Indexer`: `files[512][256]`, `syms[4096]` (name+file), прив'язаний Filebase.
@@ -33,4 +41,4 @@ L6 tests/          TEST() constructor-фреймворк + юніт-тести
 
 ## Платформи
 `platforms[]`: linux, windows, macos, freebsd, android, ios, symbian (дескриптори).
-Реальні драйвери network: Windows (winsock2) і Linux (posix). Збірка фільтрує чужу ОС (`compile/build.sh`).
+Реальні драйвери network: Windows (winsock2) і Linux (posix); process: Windows (CreateProcess) і Linux (fork/execvp). Збірка фільтрує чужу ОС (`compile/build.sh`).

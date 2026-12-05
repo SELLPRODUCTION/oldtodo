@@ -3,18 +3,80 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#define SLEEP(s) Sleep((DWORD)(s) * 1000)
+#else
+#include <unistd.h>
+#define SLEEP(s) sleep(s)
+#endif
 // Scripts
 #include "sellai.h"
 #include "app/core/app/app_init/app_init.h"
 #include "app/core/program/program_init/program_init.h"
 #include "app/core/enviroment/enviroment_init/enviroment_init.h"
+#include "core/vcs/functions/vcs_head/vcs_head.h"
+#include "core/vcs/functions/vcs_changes/vcs_changes.h"
+#include "core/vcs/functions/vcs_show/vcs_show.h"
+#include "core/vcs/functions/vcs_sync/vcs_sync.h"
+static int vcs_command(const char *repo, int argc, char **argv) {
+    const char *cmd = argv[2];
+    char out[SDK_VCS_SIZE];
+    SellStatus st = SDK_ERR_INVALID;
+    if (strcmp(cmd, "head") == 0) {
+        st = vcs_head(repo, out, sizeof out);
+        printf("%s\n", out);
+    } else if (strcmp(cmd, "sync") == 0) {
+        st = vcs_sync(repo, out, sizeof out);
+        printf("%s\n", out);
+    } else if (strcmp(cmd, "changes") == 0) {
+        int n = argc > 3 ? atoi(argv[3]) : 10;
+        st = vcs_changes(repo, n, out, sizeof out);
+        printf("%s\n", out);
+    } else if (strcmp(cmd, "show") == 0) {
+        if (argc < 5) { printf("usage: sellai-host <repo> show <ref> <path>\n"); return 1; }
+        st = vcs_show(repo, argv[3], argv[4], out, sizeof out);
+        printf("%s\n", out);
+    } else if (strcmp(cmd, "watch") == 0) {
+        int interval = argc > 3 ? atoi(argv[3]) : 5;
+        int ticks = argc > 4 ? atoi(argv[4]) : 0;
+        if (interval < 1) interval = 1;
+        char prev[SDK_VCS_SIZE] = "";
+        for (int i = 0; ticks == 0 || i < ticks; i++) {
+            st = vcs_head(repo, out, sizeof out);
+            if (st != SDK_OK) { printf("watch: head failed %d\n", (int)st); return 4; }
+            if (prev[0] && strcmp(prev, out) != 0) {
+                printf("HEAD %s -> %s\n", prev, out);
+                char log[SDK_VCS_SIZE];
+                if (vcs_changes(repo, 1, log, sizeof log) == SDK_OK) printf("%s\n", log);
+                fflush(stdout);
+            } else if (!prev[0]) {
+                printf("watching %s at %s (every %ds)\n", repo, out, interval);
+                fflush(stdout);
+            }
+            snprintf(prev, sizeof prev, "%s", out);
+            SLEEP(interval);
+        }
+        return 0;
+    } else {
+        return 1;
+    }
+    printf("--- status %d ---\n", (int)st);
+    return st == SDK_OK ? 0 : 4;
+}
 int main(int argc, char **argv) {
     if (argc < 3) {
         printf("usage: sellai-host <repo-path> <question...>\n");
+        printf("       sellai-host <repo-path> head|sync|changes [n]|show <ref> <path>|watch [sec] [ticks]\n");
         printf("env: OLLAMA_URL (default http://127.0.0.1:11434), SELLAI_MODEL\n");
         return 1;
     }
     const char *repo = argv[1];
+    if (strcmp(argv[2], "head") == 0 || strcmp(argv[2], "sync") == 0 ||
+        strcmp(argv[2], "changes") == 0 || strcmp(argv[2], "show") == 0 ||
+        strcmp(argv[2], "watch") == 0) {
+        return vcs_command(repo, argc, argv);
+    }
     char question[2048];
     question[0] = 0;
     for (int i = 2; i < argc; i++) {

@@ -48,6 +48,7 @@ const SYSTEM_PROMPT =
   'Спирайся на наданий контекст кодової бази: файли, символи, граф залежностей і знання про проєкт. ' +
   'Посилайся на конкретні файли та рядки, коли це доречно. ' +
   'Якщо контексту недостатньо — чесно скажи про це і запропонуй, що уточнити або просканувати; не вигадуй код. ' +
+  'Якщо надано журнал подій — питання про зміни та те, що відбувається, розкривай саме з нього: коміти, час, типи подій. ' +
   'У прикладах коду не використовуй заглушки та TODO.';
 
 export class AICore implements IAICore {
@@ -124,7 +125,11 @@ export class AICore implements IAICore {
       this.deps.knowledge,
       this.deps.config.context
     );
-    if (!retrieval.confident) {
+    const activityIntent = /зміни|відбуває|що нового|останн|коміт|commit|push|merge|історі|поді/i.test(question);
+    const activity = activityIntent
+      ? this.deps.memory.getEvents(200).filter((e) => e.type !== 'question' && e.type !== 'answer').slice(0, 12)
+      : [];
+    if (!retrieval.confident && activity.length === 0) {
       return this.notFoundResult(
         question,
         startedAt,
@@ -145,11 +150,24 @@ export class AICore implements IAICore {
       this.deps.graph,
       this.deps.config.context
     );
+    let contextText = context.text;
+    if (activity.length > 0) {
+      const lines = activity.map((e) => {
+        const extras = ['ref', 'commits', 'after', 'prNumber', 'merged']
+          .filter((k) => e.payload[k] !== undefined)
+          .map((k) => `${k}=${String(e.payload[k])}`)
+          .join(' ');
+        const when = new Date(e.timestamp).toISOString().slice(0, 16).replace('T', ' ');
+        return `- ${when} | ${e.type} | ${e.summary}${extras ? ` | ${extras}` : ''}`;
+      });
+      contextText +=
+        `\n\n## Журнал подій (що відбувається в репозиторії)\n${lines.join('\n')}`;
+    }
     const messages: ChatMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }];
     messages.push(...this.deps.memory.getChatHistory(this.deps.config.context.chatHistoryTurns));
     messages.push({
       role: 'user',
-      content: `Контекст кодової бази:\n${context.text}\n\nПитання розробника: ${question}`,
+      content: `Контекст кодової бази:\n${contextText}\n\nПитання розробника: ${question}`,
     });
 
     try {
