@@ -19,6 +19,77 @@
 #include "core/vcs/functions/vcs_changes/vcs_changes.h"
 #include "core/vcs/functions/vcs_show/vcs_show.h"
 #include "core/vcs/functions/vcs_sync/vcs_sync.h"
+#include "core/memory/functions/mem_init/mem_init.h"
+#include "core/memory/functions/mem_record/mem_record.h"
+#include "core/memory/functions/mem_recent/mem_recent.h"
+#include "core/knowledge/functions/kb_init/kb_init.h"
+#include "core/knowledge/functions/kb_add/kb_add.h"
+#include "core/knowledge/functions/kb_find/kb_find.h"
+#include "core/graph/state/graph.h"
+#include "core/graph/functions/graph_init/graph_init.h"
+#include "core/graph/functions/graph_build/graph_build.h"
+#include "core/graph/functions/graph_relations/graph_relations.h"
+#include "core/filebase/functions/core/fb_init/fb_init.h"
+#include "core/indexer/functions/idx_init/idx_init.h"
+#include "core/indexer/functions/idx_scan/idx_scan.h"
+static int know_command(const char *repo, int argc, char **argv) {
+    const char *cmd = argv[2];
+    char out[SDK_VCS_SIZE];
+    SellStatus st = SDK_ERR_INVALID;
+    if (strcmp(cmd, "journal") == 0) {
+        Memory *m = malloc(sizeof(Memory));
+        if (!m) { printf("nomem\n"); return 2; }
+        st = mem_init(m, repo);
+        if (st == SDK_OK) st = mem_recent(m, argc > 3 ? atoi(argv[3]) : 10, out, sizeof out);
+        printf("%s\n--- status %d ---\n", st == SDK_OK ? out : "", (int)st);
+        free(m);
+    } else if (strcmp(cmd, "note") == 0) {
+        if (argc < 5) { printf("usage: sellai-host <repo> note <topic> <text...>\n"); return 1; }
+        char text[2048];
+        text[0] = 0;
+        for (int i = 4; i < argc; i++) {
+            if (i > 4) strncat(text, " ", sizeof text - strlen(text) - 1);
+            strncat(text, argv[i], sizeof text - strlen(text) - 1);
+        }
+        Knowledge *k = malloc(sizeof(Knowledge));
+        if (!k) { printf("nomem\n"); return 2; }
+        st = kb_init(k, repo);
+        if (st == SDK_OK) st = kb_add(k, argv[3], text, "");
+        printf("--- status %d ---\n", (int)st);
+        free(k);
+    } else if (strcmp(cmd, "notes") == 0) {
+        if (argc < 4) { printf("usage: sellai-host <repo> notes <query...>\n"); return 1; }
+        Knowledge *k = malloc(sizeof(Knowledge));
+        if (!k) { printf("nomem\n"); return 2; }
+        st = kb_init(k, repo);
+        if (st == SDK_OK) st = kb_find(k, argv[3], out, sizeof out);
+        printf("%s\n--- status %d ---\n", st == SDK_OK ? out : "", (int)st);
+        free(k);
+    } else if (strcmp(cmd, "graph") == 0) {
+        if (argc < 4) { printf("usage: sellai-host <repo> graph <path>\n"); return 1; }
+        Filebase *fb = malloc(sizeof(Filebase));
+        Indexer *idx = malloc(sizeof(Indexer));
+        Graph *g = malloc(sizeof(Graph));
+        if (!fb || !idx || !g) { printf("nomem\n"); return 2; }
+        fb_init(fb, repo);
+        st = idx_init(idx, fb);
+        if (st == SDK_OK) st = idx_scan(idx, repo);
+        if (st == SDK_OK) st = graph_init(g, idx);
+        if (st == SDK_OK) st = graph_build(g);
+        if (st == SDK_OK) {
+            printf("edges: %zu\n", g->count);
+            st = graph_relations(g, argv[3], out, sizeof out);
+            printf("%s\n", out);
+        }
+        printf("--- status %d ---\n", (int)st);
+        free(g);
+        free(idx);
+        free(fb);
+    } else {
+        return 1;
+    }
+    return st == SDK_OK ? 0 : 4;
+}
 static int vcs_command(const char *repo, int argc, char **argv) {
     const char *cmd = argv[2];
     char out[SDK_VCS_SIZE];
@@ -68,6 +139,7 @@ int main(int argc, char **argv) {
     if (argc < 3) {
         printf("usage: sellai-host <repo-path> <question...>\n");
         printf("       sellai-host <repo-path> head|sync|changes [n]|show <ref> <path>|watch [sec] [ticks]\n");
+        printf("       sellai-host <repo-path> journal [n]|note <topic> <text...>|notes <query>|graph <path>\n");
         printf("env: OLLAMA_URL (default http://127.0.0.1:11434), SELLAI_MODEL\n");
         return 1;
     }
@@ -76,6 +148,10 @@ int main(int argc, char **argv) {
         strcmp(argv[2], "changes") == 0 || strcmp(argv[2], "show") == 0 ||
         strcmp(argv[2], "watch") == 0) {
         return vcs_command(repo, argc, argv);
+    }
+    if (strcmp(argv[2], "journal") == 0 || strcmp(argv[2], "note") == 0 ||
+        strcmp(argv[2], "notes") == 0 || strcmp(argv[2], "graph") == 0) {
+        return know_command(repo, argc, argv);
     }
     char question[2048];
     question[0] = 0;

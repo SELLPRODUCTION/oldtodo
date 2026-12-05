@@ -7,6 +7,9 @@
 #include "architecture/structure/core/indexer/functions.h"
 #include "architecture/structure/core/ai_core/functions.h"
 #include "architecture/structure/core/vcs/functions.h"
+#include "architecture/structure/core/memory/functions.h"
+#include "architecture/structure/core/knowledge/functions.h"
+#include "architecture/structure/core/graph/functions.h"
 #include "architecture/structure/platform/net/functions.h"
 static Function all[64];
 static size_t all_count = 0;
@@ -19,6 +22,9 @@ const Function *sdk_functions(size_t *n) {
         add(indexer_functions, indexer_function_count);
         add(ai_core_functions, ai_core_function_count);
         add(vcs_functions, vcs_function_count);
+        add(memory_functions, memory_function_count);
+        add(knowledge_functions, knowledge_function_count);
+        add(graph_functions, graph_function_count);
         add(platform_net_functions, platform_net_function_count);
     }
     if (n) *n = all_count;

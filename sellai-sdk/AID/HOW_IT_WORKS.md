@@ -42,6 +42,15 @@
 Хост: `sellai-host <repo> changes 5`, `... show HEAD src/x.c`, `... watch 5` (друкує зміну HEAD + останній коміт).
 Чому git CLI, а не власний HTTPS: нуль залежностей і TLS не потрібен; миттєвість подій дає webhook у TS-сервері, C-watch — автономний режим.
 
+## 5c. core/memory + core/knowledge + core/graph — пам'ять, знання, зв'язки
+Навіщо: AI має пам'ятати події, накопичувати знання і розуміти, який файл від якого залежить — так само, як це робить TS-сервер.
+- `memory` — журнал подій `<root>/.sellai-c/memory.ndjson`: `mem_record(type, summary)` дописує рядок JSON з часом; `mem_recent(n)` читає хвіст. Кожен запис екранується `json_escape`, тож лапки/переноси не ламають формат.
+- `knowledge` — нотатки `knowledge.ndjson`: `kb_add(topic, content, files)`; `kb_find(query)` розбиває запит на токени (alnum+'_', ≥3) і рахує збіги: topic+3, files+2, content+1; повертає топ-3 як `### topic` + текст.
+- `graph` — `graph_build` сканує файли індексу на `#include "`, `from "`, `from '`, `require("`, нормалізує `./`/`../` і будує ребра from→to (ліміт 512, дедуплікація); `graph_relations(path)` показує imports/importedBy.
+- Каталог створює драйвер storage `fs_mkdir` (EEXIST — не помилка). Стан Memory/Knowledge/Graph — у купі, як і Indexer.
+Хост: `sellai-host <root> journal 10`, `... note "тема" "текст нотатки"`, `... notes "запит"`, `... graph src/x.c`.
+Чому NDJSON, а не база: один файл = один рядок події/нотатки; легко дописувати, легко читати хвіст, нуль залежностей; сумісно з журналом TS-сервера за форматом.
+
 ## 6. app + architecture — дескриптори і реєстр
 `app` — AiApp/AiProgram/AiEnviroment як у SELLDEV; init виділяє у купі; start/pause/stop — заглушки (наступний етап).
 `architecture` — масиви `Function[]` по підсистемах + `sdk_functions()` агрегує. Це «паспорт»: SDK сам перелічує свої функції (id, name, category, pointer). Додав функцію — додав рядок у реєстр.

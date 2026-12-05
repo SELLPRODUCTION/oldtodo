@@ -1,6 +1,7 @@
 CC = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Werror -Isrc -O2
+CFLAGS = -std=c11 -Wall -Wextra -Werror -Isrc -O2 -MMD -MP
 OBJ = $(SRC:%.c=out/obj/%.o)
+-include $(OBJ:.o=.d)
 ifeq ($(OS),Windows_NT)
 LDLIBS = -lws2_32
 EXE = .exe
