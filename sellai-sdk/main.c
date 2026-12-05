@@ -135,11 +135,18 @@ static int vcs_command(const char *repo, int argc, char **argv) {
     printf("--- status %d ---\n", (int)st);
     return st == SDK_OK ? 0 : 4;
 }
+static void print_token(const char *t, void *ud) {
+    (void)ud;
+    fputs(t, stdout);
+    fflush(stdout);
+}
 int main(int argc, char **argv) {
     if (argc < 3) {
         printf("usage: sellai-host <repo-path> <question...>\n");
         printf("       sellai-host <repo-path> head|sync|changes [n]|show <ref> <path>|watch [sec] [ticks]\n");
         printf("       sellai-host <repo-path> journal [n]|note <topic> <text...>|notes <query>|graph <path>\n");
+        printf("       sellai-host <repo-path> stream <question...>\n");
+        printf("       sellai-host <repo-path> serve [port]   (env: SELLAI_GITHUB_SECRET)\n");
         printf("env: OLLAMA_URL (default http://127.0.0.1:11434), SELLAI_MODEL\n");
         return 1;
     }
@@ -153,10 +160,12 @@ int main(int argc, char **argv) {
         strcmp(argv[2], "notes") == 0 || strcmp(argv[2], "graph") == 0) {
         return know_command(repo, argc, argv);
     }
+    int streaming = strcmp(argv[2], "stream") == 0;
     char question[2048];
     question[0] = 0;
-    for (int i = 2; i < argc; i++) {
-        if (i > 2) strncat(question, " ", sizeof question - strlen(question) - 1);
+    int qstart = streaming ? 3 : 2;
+    for (int i = qstart; i < argc; i++) {
+        if (i > qstart) strncat(question, " ", sizeof question - strlen(question) - 1);
         strncat(question, argv[i], sizeof question - strlen(question) - 1);
     }
     const char *url = getenv("OLLAMA_URL");
@@ -172,8 +181,28 @@ int main(int argc, char **argv) {
     SellStatus st = ai_init(ai, repo, url, model);
     if (st != SDK_OK) { printf("ai_init failed: %d (repo: %s)\n", (int)st, repo); free(ai); return 2; }
     printf("index: %zu files, %zu symbols; model: %s\n", ai->idx.file_count, ai->idx.sym_count, model);
+    if (strcmp(argv[2], "serve") == 0) {
+        int port = argc > 3 ? atoi(argv[3]) : 8788;
+        Server *srv = malloc(sizeof(Server));
+        if (!srv) { printf("nomem\n"); free(ai); return 2; }
+        SellStatus ss = server_init(srv, ai, getenv("SELLAI_GITHUB_SECRET"), port);
+        if (ss != SDK_OK) { printf("server_init failed: %d\n", (int)ss); free(srv); free(ai); return 2; }
+        ss = server_serve(srv);
+        printf("serve stopped: %d\n", (int)ss);
+        free(srv);
+        free(ai);
+        free(app);
+        free(prog);
+        free(env);
+        return 4;
+    }
     char out[SDK_ANSWER_SIZE];
-    st = ai_ask(ai, question, out, sizeof out);
+    if (streaming) {
+        st = ai_ask_stream(ai, question, print_token, NULL, out, sizeof out);
+        printf("\n");
+    } else {
+        st = ai_ask(ai, question, out, sizeof out);
+    }
     printf("--- status %d ---\n%s\n", (int)st, out);
     size_t n = 0;
     sdk_functions(&n);

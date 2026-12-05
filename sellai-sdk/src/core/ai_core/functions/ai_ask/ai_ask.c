@@ -8,6 +8,8 @@
 #include "core/indexer/functions/idx_find/idx_find.h"
 #include "core/filebase/functions/io/fb_read/fb_read.h"
 #include "core/filebase/functions/registry/fb_exists/fb_exists.h"
+#include "core/cache/functions/cache_get/cache_get.h"
+#include "core/cache/functions/cache_put/cache_put.h"
 #include "platform/net/json/json.h"
 #include "platform/net/net.h"
 static const char *SYSTEM_UA =
@@ -17,7 +19,7 @@ static int has_ext(const char *tok) {
     const char *d = strrchr(tok, '.');
     return d && (strcmp(d, ".c") == 0 || strcmp(d, ".h") == 0 || strcmp(d, ".md") == 0 || strcmp(d, ".ts") == 0);
 }
-static void validate_refs(AiCore *ai, char *out, size_t cap) {
+void ai_validate_refs(AiCore *ai, char *out, size_t cap) {
     char blocked[512];
     size_t bl = 0;
     blocked[0] = 0;
@@ -63,7 +65,10 @@ SellStatus ai_ask(AiCore *ai, const char *question, char *out, size_t cap) {
     size_t so = 0;
     for (size_t i = 0; i < n; i++) {
         char excerpt[SDK_EXCERPT_SIZE];
-        if (fb_read(&ai->fb, hits[i], excerpt, sizeof excerpt) != SDK_OK) continue;
+        if (cache_get(&ai->cache, hits[i], excerpt, sizeof excerpt) != SDK_OK) {
+            if (fb_read(&ai->fb, hits[i], excerpt, sizeof excerpt) != SDK_OK) continue;
+            cache_put(&ai->cache, hits[i], excerpt);
+        }
         so += (size_t)snprintf(sources + so, sizeof sources - so, "%s%s", i ? ", " : "", hits[i]);
         po += (size_t)snprintf(prompt + po, sizeof prompt - po, "--- %s ---\n%s\n", hits[i], excerpt);
         if (po >= sizeof prompt - 256) break;
@@ -90,7 +95,7 @@ SellStatus ai_ask(AiCore *ai, const char *question, char *out, size_t cap) {
     if (!content) { json_free(root); snprintf(out, cap, "Відповідь не містить message.content."); return SDK_ERR_JSON; }
     snprintf(out, cap, "%s", content);
     json_free(root);
-    validate_refs(ai, out, cap);
+    ai_validate_refs(ai, out, cap);
     size_t cur = strlen(out);
     snprintf(out + cur, cap - cur, "\nДжерела: %s", sources);
     return SDK_OK;

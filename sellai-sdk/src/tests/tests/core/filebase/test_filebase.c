@@ -77,3 +77,26 @@ TEST(fb_reset_keeps_root) {
     ASSERT_EQ(fb->count, (size_t)0);
     free(fb);
 }
+TEST(fb_long_key) {
+    Filebase *fb = malloc(sizeof(Filebase));
+    fb_init(fb, ".");
+    const char *deep = "sellai-sdk/src/core/server/functions/server_handle/server_handle.c";
+    ASSERT_TRUE(strlen(deep) > 64);
+    ASSERT_EQ(fb_register(fb, deep, "sdk_tmp_long.txt"), SDK_OK);
+    ASSERT_TRUE(fb_exists(fb, deep));
+    ASSERT_EQ(fb_write(fb, deep, "longkey", 7), SDK_OK);
+    char buf[32];
+    ASSERT_EQ(fb_read(fb, deep, buf, sizeof buf), SDK_OK);
+    ASSERT_STR_EQ(buf, "longkey");
+    char maxkey[FB_KEY_SIZE];
+    memset(maxkey, 'x', sizeof maxkey - 1);
+    maxkey[sizeof maxkey - 1] = 0;
+    ASSERT_EQ(fb_register(fb, maxkey, "p"), SDK_OK);
+    ASSERT_TRUE(fb_exists(fb, maxkey));
+    char overkey[FB_KEY_SIZE + 1];
+    memset(overkey, 'y', sizeof overkey - 1);
+    overkey[sizeof overkey - 1] = 0;
+    ASSERT_EQ(fb_register(fb, overkey, "p"), SDK_ERR_FULL);
+    ASSERT_EQ(fb_delete(fb, deep), SDK_OK);
+    free(fb);
+}

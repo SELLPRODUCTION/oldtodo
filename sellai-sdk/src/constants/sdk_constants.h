@@ -20,3 +20,4 @@
 #define SDK_CMD_SIZE 2048
 #define SDK_VCS_SIZE 16000
 #define SDK_TOPIC_SIZE 128
+#define SDK_CACHE_SIZE 64
